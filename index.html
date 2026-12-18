@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Scrawlee status</title>
+		<style>
+			* {
+				box-sizing: border-box;
+			}
+			body {
+				margin: auto;
+				padding: 36px 22px 80px;
+				max-width: 860px;
+				color: #191c29;
+				background: #fff;
+				font:
+					16px/1.48 system-ui,
+					sans-serif;
+			}
+			header,
+			.line {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 12px;
+				flex-wrap: wrap;
+			}
+			a {
+				color: #1558ed;
+				text-decoration: none;
+			}
+			a:first-child {
+				color: inherit;
+				font-weight: 750;
+				font-size: 21px;
+				letter-spacing: -0.7px;
+			}
+			a:first-child:before {
+				content: '';
+				display: inline-block;
+				background: #1558ed;
+				width: 13px;
+				height: 13px;
+				border-radius: 4px;
+				transform: rotate(15deg);
+				margin-right: 7px;
+			}
+			h1 {
+				font-size: clamp(25px, 5vw, 36px);
+				letter-spacing: -1.3px;
+				margin: 50px 0 2px;
+			}
+			h2 {
+				font-size: 20px;
+				margin-top: 40px;
+			}
+			p {
+				margin: 5px 0;
+				white-space: pre-line;
+				overflow-wrap: anywhere;
+			}
+			article {
+				border: 1px solid #e1e6f0;
+				padding: 20px;
+				border-radius: 18px;
+				margin: 14px 0;
+			}
+			article > div + div {
+				margin-top: 24px;
+			}
+			small,
+			.line span,
+			#stamp {
+				color: #626a80;
+				font-size: 14px;
+			}
+			.bars {
+				display: flex;
+				gap: 2px;
+				height: 22px;
+				margin-top: 10px;
+			}
+			.bars i {
+				flex: 1;
+				background: #e4e9f1;
+				border-radius: 2px;
+			}
+			.bars .s0 {
+				background: #1b9c77;
+			}
+			.bars .s1 {
+				background: #f5a525;
+			}
+			.bars .s2 {
+				background: #e54e56;
+			}
+			.bars i:hover {
+				outline: 2px solid #132445;
+			}
+			.line .s0 {
+				color: #087356;
+			}
+			.line .s1 {
+				color: #995600;
+			}
+			.line .s2 {
+				color: #c7353e;
+			}
+			footer {
+				margin-top: 48px;
+			}
+			footer a:first-child {
+				color: #1558ed;
+				font: inherit;
+				letter-spacing: 0;
+			}
+			footer a:first-child:before {
+				content: none;
+			}
+			#history article {
+				border-left: 4px solid #1558ed;
+			}
+			@media (max-width: 500px) {
+				body {
+					padding: 24px 14px;
+				}
+				.bars {
+					gap: 1px;
+				}
+				article {
+					padding: 15px;
+				}
+			}
+		</style>
+		<script defer src="status.js"></script>
+	</head>
+	<body>
+		<header><a href="https://www.scrawlee.com/">Scrawlee</a><a href="https://www.scrawlee.com/contact">Report a problem</a></header>
+		<main>
+			<h1 id="summary" aria-live="polite">Checking services…</h1>
+			<p id="stamp"></p>
+			<h2>Services</h2>
+			<p><small>Last 90 days · Green for operational, amber for degraded, red for an outage and grey for no data.</small></p>
+			<article id="services" hidden></article>
+			<div class="line"><small>89 days ago</small><small>Today (UTC)</small></div>
+			<h2>Incidents and maintenance</h2>
+			<div id="history"></div>
+		</main>
+		<footer>
+			<small>If this page is unreachable, the same page is served by each checker:
+				<a href="https://status1.scrawlee.com:8443/">mirror 1</a> · <a href="https://status2.scrawlee.com:8443/">mirror 2</a> ·
+				<a href="https://status3.scrawlee.com:8443/">mirror 3</a> · <a href="https://status4.scrawlee.com/">mirror 4</a></small>
+		</footer>
+	</body>
+</html>
