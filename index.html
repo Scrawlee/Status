@@ -139,10 +139,6 @@
 			.tip .t2::before {
 				background: #ff6b72;
 			}
-			#history article p + small {
-				display: block;
-				margin-top: 6px;
-			}
 			.line .s0 {
 				color: #087356;
 			}
@@ -153,7 +149,52 @@
 				color: #c7353e;
 			}
 			#history article {
-				border-left: 4px solid #1558ed;
+				padding: 16px 20px;
+				margin: 10px 0;
+			}
+			.ih {
+				display: flex;
+				align-items: center;
+				gap: 10px;
+				flex-wrap: wrap;
+			}
+			.ih b {
+				flex: 1;
+				min-width: 0;
+			}
+			#history article > p {
+				margin: 8px 0 0;
+			}
+			.step small {
+				font-weight: 600;
+			}
+			.svc {
+				display: block;
+				margin-top: 8px;
+			}
+			.pill {
+				font-size: 12px;
+				font-weight: 600;
+				padding: 3px 9px;
+				border-radius: 999px;
+				background: #eef1f6;
+				color: #626a80;
+			}
+			.pill.ok {
+				background: #e3f5ee;
+				color: #087356;
+			}
+			.pill.ic {
+				background: #fdecef;
+				color: #c7353e;
+			}
+			.pill.mt {
+				background: #fff4e0;
+				color: #995600;
+			}
+			.pill.nt {
+				background: #e8efff;
+				color: #1558ed;
 			}
 			@media (max-width: 500px) {
 				body {

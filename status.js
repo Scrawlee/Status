@@ -135,19 +135,34 @@ function show(data) {
 	const history = el('history');
 	history.replaceChildren();
 	if (!incidents.length) add(history, 'p', 'No incidents reported.');
+	const total = Object.keys(data.components).length;
 	for (const item of incidents) {
 		const row = add(history, 'article');
 		const kind = item.kind ?? (item.state === 'maintenance' ? 'maintenance' : 'incident');
-		const head = kind === 'notice' ? 'Notice' : kind === 'maintenance' ? 'Maintenance' : (states[item.state] ?? item.state);
-		add(row, 'small', head + ' · ' + date(item.at) + (item.ended && item.ended - item.at >= 60 ? ' to ' + date(item.ended) : ''));
-		add(row, 'p', item.title).style.fontWeight = '700';
+		const head = add(row, 'div');
+		head.className = 'ih';
+		const pill = add(head, 'span', kind === 'notice' ? 'Notice' : kind === 'maintenance' ? 'Maintenance' : (states[item.state] ?? item.state));
+		pill.className = 'pill ' + (kind === 'notice' ? 'nt' : kind === 'maintenance' ? 'mt' : item.state === 'resolved' ? 'ok' : 'ic');
+		add(head, 'b', item.title);
+		add(head, 'small', when(item.at, item.ended));
 		if (item.message) add(row, 'p', item.message);
 		for (const u of [...(item.updates ?? [])].reverse()) {
-			add(row, 'small', (states[u.state] ?? u.state) + ' · ' + date(u.at));
-			if (u.message) add(row, 'p', u.message);
+			const step = add(row, 'p');
+			step.className = 'step';
+			add(step, 'small', (states[u.state] ?? u.state) + ' · ' + hour(u.at) + ' UTC');
+			if (u.message) add(step, 'span', ' ' + u.message);
 		}
-		if (item.components?.length) add(row, 'small', item.components.join(', '));
+		const c = item.components ?? [];
+		if (c.length) add(row, 'small', c.length >= total ? 'All services' : c.join(' · ')).className = 'svc';
 	}
+}
+/** "19 Dec 2026, 12:39–12:41 UTC · 2 min", the end only when it differs. */
+function when(at, ended) {
+	if (!ended || ended - at < 60) return date(at);
+	const mins = Math.round((ended - at) / 60);
+	const long = mins < 60 ? mins + ' min' : mins < 1440 ? Math.round(mins / 6) / 10 + ' h' : Math.round(mins / 144) / 10 + ' days';
+	const same = day(at) === day(ended);
+	return (same ? day(at) + ', ' + hour(at) + '–' + hour(ended) + ' UTC' : date(at) + ' – ' + date(ended)) + ' · ' + long;
 }
 async function refresh() {
 	const controller = new AbortController();
