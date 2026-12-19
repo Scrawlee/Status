@@ -90,8 +90,58 @@
 			.bars .s2 {
 				background: #e54e56;
 			}
-			.bars i:hover {
+			.bars i {
+				cursor: default;
+				outline: none;
+			}
+			.bars i:hover,
+			.bars i:focus-visible {
 				outline: 2px solid #132445;
+				outline-offset: 1px;
+			}
+			.tip {
+				position: absolute;
+				z-index: 10;
+				max-width: 260px;
+				padding: 10px 12px;
+				border-radius: 12px;
+				background: #191c29;
+				color: #fff;
+				font-size: 13px;
+				line-height: 1.4;
+				box-shadow: 0 8px 24px rgb(19 36 69 / 0.22);
+				pointer-events: none;
+				display: grid;
+				gap: 3px;
+			}
+			.tip[hidden] {
+				display: none;
+			}
+			.tip small {
+				color: #c9cfdc;
+				font-size: 12px;
+			}
+			.tip span::before {
+				content: '';
+				display: inline-block;
+				width: 8px;
+				height: 8px;
+				border-radius: 2px;
+				margin-right: 6px;
+				background: #8a93a8;
+			}
+			.tip .t0::before {
+				background: #2fc08f;
+			}
+			.tip .t1::before {
+				background: #f5a525;
+			}
+			.tip .t2::before {
+				background: #ff6b72;
+			}
+			#history article p + small {
+				display: block;
+				margin-top: 6px;
 			}
 			.line .s0 {
 				color: #087356;
@@ -125,9 +175,9 @@
 			<h1 id="summary" aria-live="polite">Checking services…</h1>
 			<p id="stamp"></p>
 			<h2>Services</h2>
-			<p><small>Last 90 days</small></p>
+			<p><small id="span"></small></p>
 			<article id="services" hidden></article>
-			<div class="line"><small>89 days ago</small><small>Today (UTC)</small></div>
+			<div class="line"><small id="from"></small><small id="to"></small></div>
 			<h2>Incidents and maintenance</h2>
 			<div id="history"></div>
 		</main>

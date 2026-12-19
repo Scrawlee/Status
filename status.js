@@ -24,7 +24,66 @@ function add(parent, tag, text = '', cls = '') {
 	parent.append(e);
 	return e;
 }
-const date = (t) => new Date(t * 1000).toLocaleString('en-GB', { timeZone: 'UTC' }) + ' UTC';
+const date = (t) => new Date(t * 1000).toLocaleString('en-GB', { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'short' }) + ' UTC';
+const day = (t) => new Date(t * 1000).toLocaleDateString('en-GB', { timeZone: 'UTC', dateStyle: 'medium' });
+const hour = (t) => new Date(t * 1000).toLocaleTimeString('en-GB', { timeZone: 'UTC', timeStyle: 'short' });
+const states = { investigating: 'Investigating', monitoring: 'Monitoring', maintenance: 'Maintenance', resolved: 'Resolved' };
+
+/** The bars cover the history there is: up to 90 days, or finer buckets while it is short. */
+function range(data) {
+	const now = data.at;
+	if (data.bucket) {
+		const size = data.bucket;
+		const first = Math.floor(data.first / size);
+		const last = Math.floor(now / size);
+		const out = [];
+		for (let b = first; b <= last; b++) out.push({ from: b * size, to: (b + 1) * size, checks: data.buckets[b] });
+		return out;
+	}
+	const today = Math.floor(now / 86400);
+	const first = Math.max(today - 89, data.first_day ?? today - 89);
+	const out = [];
+	for (let d = first; d <= today; d++) out.push({ from: d * 86400, to: (d + 1) * 86400, checks: data.days[d] });
+	return out;
+}
+function span(slots) {
+	const secs = slots.at(-1).to - slots[0].from;
+	if (secs >= 2 * 86400) return 'Last ' + Math.round(secs / 86400) + ' days';
+	if (secs >= 2 * 3600) return 'Last ' + Math.round(secs / 3600) + ' hours';
+	return 'Last ' + Math.max(1, Math.round(secs / 60)) + ' minutes';
+}
+const label = (slot, daily) => (daily ? day(slot.from) : day(slot.from) + ', ' + hour(slot.from) + ' to ' + hour(slot.to));
+
+// One tooltip for every bar, placed above the bar under the pointer or focus.
+const tip = document.createElement('div');
+tip.className = 'tip';
+tip.hidden = true;
+tip.setAttribute('role', 'tooltip');
+document.body.append(tip);
+function showTip(bar) {
+	const info = bar._info;
+	if (!info) return;
+	tip.replaceChildren();
+	add(tip, 'b', info.when);
+	add(add(tip, 'div', '', 'row'), 'span', info.status, 't' + info.level);
+	for (const i of info.incidents) add(tip, 'small', i);
+	tip.hidden = false;
+	const r = bar.getBoundingClientRect();
+	const w = tip.offsetWidth;
+	const x = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), document.documentElement.clientWidth - w - 8);
+	tip.style.left = x + window.scrollX + 'px';
+	tip.style.top = r.top + window.scrollY - tip.offsetHeight - 8 + 'px';
+}
+const hideTip = () => (tip.hidden = true);
+for (const [type, fn] of [
+	['pointerover', (e) => e.target.closest?.('.bars i') && showTip(e.target.closest('.bars i'))],
+	['focusin', (e) => e.target.closest?.('.bars i') && showTip(e.target.closest('.bars i'))],
+	['pointerout', hideTip],
+	['focusout', hideTip]
+])
+	document.addEventListener(type, fn);
+window.addEventListener('scroll', hideTip, { passive: true });
+
 function show(data) {
 	const worst = Math.max(...Object.values(data.components));
 	el('summary').textContent =
@@ -36,10 +95,15 @@ function show(data) {
 					? 'All services operational'
 					: 'Some checks are unavailable';
 	el('stamp').textContent = 'Last checked ' + date(data.at);
+	const slots = range(data);
+	const daily = !data.bucket;
+	el('span').textContent = span(slots);
+	el('from').textContent = daily ? day(slots[0].from) : hour(slots[0].from) + ' UTC';
+	el('to').textContent = daily ? 'Today (UTC)' : 'Now';
+	const incidents = data.incidents ?? [];
 	const panel = el('services');
 	panel.hidden = false;
 	panel.replaceChildren();
-	const today = Math.floor(data.at / 86400);
 	for (const name of services) {
 		const n = data.components[name];
 		const section = add(panel, 'div'),
@@ -47,19 +111,36 @@ function show(data) {
 		add(line, 'b', name);
 		add(line, 'span', labels[n] ?? 'No data', 's' + n);
 		const bars = add(section, 'div', '', 'bars');
-		for (let day = today - 89; day <= today; day++) {
-			const v = data.days[day]?.[name];
-			add(bars, 'i', '', 's' + v).title = new Date(day * 86400000).toISOString().slice(0, 10) + ' · ' + (labels[v] ?? 'No data');
+		bars.setAttribute('role', 'list');
+		bars.setAttribute('aria-label', name + ', ' + span(slots).toLowerCase());
+		for (const slot of slots) {
+			// What was measured, and what the team declared for that time.
+			const covering = incidents.filter(
+				(i) => i.components?.includes(name) && i.at < slot.to && (i.ended ?? data.at) >= slot.from
+			);
+			let v = slot.checks?.[name];
+			for (const i of covering) if (i.impact) v = Math.max(v ?? 0, i.impact);
+			const bar = add(bars, 'i', '', 's' + v);
+			bar.tabIndex = 0;
+			bar.setAttribute('role', 'listitem');
+			bar._info = {
+				when: label(slot, daily),
+				status: labels[v] ?? 'No data',
+				level: v ?? 'x',
+				incidents: covering.map((i) => i.title)
+			};
+			bar.setAttribute('aria-label', bar._info.when + ': ' + bar._info.status);
 		}
 	}
 	const history = el('history');
 	history.replaceChildren();
-	if (!data.incidents.length) add(history, 'p', 'No incidents reported.');
-	for (const item of data.incidents) {
+	if (!incidents.length) add(history, 'p', 'No incidents reported.');
+	for (const item of incidents) {
 		const row = add(history, 'article');
-		add(row, 'small', date(item.at) + ' · ' + item.state);
+		add(row, 'small', (states[item.state] ?? item.state) + ' · ' + date(item.at) + (item.ended ? ' to ' + date(item.ended) : ''));
 		add(row, 'p', item.title).style.fontWeight = '700';
 		add(row, 'p', item.message);
+		if (item.components?.length) add(row, 'small', item.components.join(', '));
 	}
 }
 async function refresh() {
