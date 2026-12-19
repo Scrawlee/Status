@@ -65,8 +65,8 @@ function showTip(bar) {
 	if (!info) return;
 	tip.replaceChildren();
 	add(tip, 'b', info.when);
-	add(add(tip, 'div', '', 'row'), 'span', info.status, 't' + info.level);
-	for (const i of info.incidents) add(tip, 'small', i);
+	// A posted entry names what happened; the bare status only without one.
+	for (const text of info.incidents.length ? info.incidents : [info.status]) add(add(tip, 'div', '', 'row'), 'span', text, 't' + info.level);
 	tip.hidden = false;
 	const r = bar.getBoundingClientRect();
 	const w = tip.offsetWidth;
