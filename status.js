@@ -119,13 +119,16 @@ function show(data) {
 				(i) => i.components?.includes(name) && i.at < slot.to && (i.ended ?? data.at) >= slot.from
 			);
 			let v = slot.checks?.[name];
-			for (const i of covering) if (i.impact) v = Math.max(v ?? 0, i.impact);
+			// Planned work wins over what the probes saw: it was expected.
+			const planned = covering.some((i) => (i.kind ?? (i.state === 'maintenance' ? 'maintenance' : 'incident')) === 'maintenance');
+			if (planned) v = 'm';
+			else for (const i of covering) if (i.impact) v = Math.max(v ?? 0, i.impact);
 			const bar = add(bars, 'i', '', 's' + v);
 			bar.tabIndex = 0;
 			bar.setAttribute('role', 'listitem');
 			bar._info = {
 				when: label(slot, daily),
-				status: labels[v] ?? 'No data',
+				status: planned ? 'Maintenance' : (labels[v] ?? 'No data'),
 				level: v ?? 'x',
 				incidents: covering.map((i) => i.title)
 			};
