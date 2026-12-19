@@ -137,9 +137,15 @@ function show(data) {
 	if (!incidents.length) add(history, 'p', 'No incidents reported.');
 	for (const item of incidents) {
 		const row = add(history, 'article');
-		add(row, 'small', (states[item.state] ?? item.state) + ' · ' + date(item.at) + (item.ended ? ' to ' + date(item.ended) : ''));
+		const kind = item.kind ?? (item.state === 'maintenance' ? 'maintenance' : 'incident');
+		const head = kind === 'notice' ? 'Notice' : kind === 'maintenance' ? 'Maintenance' : (states[item.state] ?? item.state);
+		add(row, 'small', head + ' · ' + date(item.at) + (item.ended && item.ended - item.at >= 60 ? ' to ' + date(item.ended) : ''));
 		add(row, 'p', item.title).style.fontWeight = '700';
-		add(row, 'p', item.message);
+		if (item.message) add(row, 'p', item.message);
+		for (const u of [...(item.updates ?? [])].reverse()) {
+			add(row, 'small', (states[u.state] ?? u.state) + ' · ' + date(u.at));
+			if (u.message) add(row, 'p', u.message);
+		}
 		if (item.components?.length) add(row, 'small', item.components.join(', '));
 	}
 }
