@@ -98,7 +98,8 @@ function show(data) {
 	const slots = range(data);
 	const daily = !data.bucket;
 	el('span').textContent = span(slots);
-	el('from').textContent = daily ? day(slots[0].from) : hour(slots[0].from) + ' UTC';
+	const long = slots.at(-1).to - slots[0].from >= 86400;
+	el('from').textContent = daily ? day(slots[0].from) : (long ? day(slots[0].from) + ', ' : '') + hour(slots[0].from) + ' UTC';
 	el('to').textContent = daily ? 'Today (UTC)' : 'Now';
 	const incidents = data.incidents ?? [];
 	const panel = el('services');
