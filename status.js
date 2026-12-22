@@ -123,7 +123,12 @@ function show(data) {
 			// Planned work wins over what the probes saw: it was expected.
 			const planned = covering.some((i) => (i.kind ?? (i.state === 'maintenance' ? 'maintenance' : 'incident')) === 'maintenance');
 			if (planned) v = 'm';
-			else for (const i of covering) if (i.impact) v = Math.max(v ?? 0, i.impact);
+			else {
+				// An impact the team set for this very service wins over the probes too.
+				const set = covering.map((i) => i.impacts?.[name]).filter(Boolean);
+				if (set.length) v = Math.max(...set);
+				else for (const i of covering) if (i.impact) v = Math.max(v ?? 0, i.impact);
+			}
 			const bar = add(bars, 'i', '', 's' + v);
 			bar.tabIndex = 0;
 			bar.setAttribute('role', 'listitem');
