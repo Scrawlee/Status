@@ -97,16 +97,47 @@ for (const [type, fn] of [
 	document.addEventListener(type, fn);
 window.addEventListener('scroll', hideTip, { passive: true });
 
+const planned = (i) => (i.kind ?? (i.state === 'maintenance' ? 'maintenance' : 'incident')) === 'maintenance';
+/** A service's state from what was measured and what the team declared: 0 to 2, or 'm' for planned work. */
+function severity(measured, covering, name) {
+	// Planned work wins over what the probes saw: it was expected.
+	if (covering.some(planned)) return 'm';
+	// An impact the team set for this very service wins over the probes too.
+	const set = covering.map((i) => i.impacts?.[name]).filter(Boolean);
+	if (set.length) return Math.max(...set);
+	let v = measured;
+	for (const i of covering) if (i.impact) v = Math.max(v ?? 0, i.impact);
+	return v;
+}
+const word = (v) => (v === 'm' ? 'Maintenance' : (labels[v] ?? 'No data'));
+
 function show(data) {
-	const worst = Math.max(...Object.values(data.components));
+	const incidents = data.incidents ?? [];
+	// Now: what is measured, and the entries still going on.
+	const now = Math.max(data.at, Date.now() / 1000);
+	const going = incidents.filter((i) => i.at <= now && (i.ended ?? Infinity) > now && (planned(i) || i.state !== 'resolved'));
+	const current = Object.fromEntries(
+		services.map((s) => [
+			s,
+			severity(
+				data.components[s],
+				going.filter((i) => i.components?.includes(s)),
+				s
+			)
+		])
+	);
+	const all = Object.values(current);
+	const worst = Math.max(...all.filter((v) => typeof v === 'number'));
 	el('summary').textContent =
 		worst === 2
 			? 'Some services are down'
 			: worst === 1
 				? 'Some services are degraded'
-				: services.every((s) => data.components[s] === 0)
-					? 'All services operational'
-					: 'Some checks are unavailable';
+				: all.includes('m')
+					? 'Maintenance in progress'
+					: all.every((v) => v === 0)
+						? 'All services operational'
+						: 'Some checks are unavailable';
 	el('stamp').textContent = 'Last checked ' + date(data.at);
 	const slots = range(data);
 	const daily = !data.bucket;
@@ -114,16 +145,15 @@ function show(data) {
 	const long = slots.at(-1).to - slots[0].from >= 86400;
 	el('from').textContent = daily ? day(slots[0].from) : (long ? day(slots[0].from) + ', ' : '') + hour(slots[0].from) + ' UTC';
 	el('to').textContent = daily ? 'Today (UTC)' : 'Now';
-	const incidents = data.incidents ?? [];
 	const panel = el('services');
 	panel.hidden = false;
 	panel.replaceChildren();
 	for (const name of services) {
-		const n = data.components[name];
+		const n = current[name];
 		const section = add(panel, 'div'),
 			line = add(section, 'div', '', 'line');
 		add(line, 'b', name);
-		add(line, 'span', labels[n] ?? 'No data', 's' + n);
+		add(line, 'span', word(n), 's' + n);
 		const bars = add(section, 'div', '', 'bars');
 		bars.setAttribute('role', 'list');
 		bars.setAttribute('aria-label', name + ', ' + span(slots).toLowerCase());
@@ -132,22 +162,13 @@ function show(data) {
 			const covering = incidents.filter(
 				(i) => i.components?.includes(name) && i.at < slot.to && (i.ended ?? data.at) >= slot.from
 			);
-			let v = slot.checks?.[name];
-			// Planned work wins over what the probes saw: it was expected.
-			const planned = covering.some((i) => (i.kind ?? (i.state === 'maintenance' ? 'maintenance' : 'incident')) === 'maintenance');
-			if (planned) v = 'm';
-			else {
-				// An impact the team set for this very service wins over the probes too.
-				const set = covering.map((i) => i.impacts?.[name]).filter(Boolean);
-				if (set.length) v = Math.max(...set);
-				else for (const i of covering) if (i.impact) v = Math.max(v ?? 0, i.impact);
-			}
+			const v = severity(slot.checks?.[name], covering, name);
 			const bar = add(bars, 'i', '', 's' + v);
 			bar.tabIndex = 0;
 			bar.setAttribute('role', 'listitem');
 			bar._info = {
 				when: label(slot, daily),
-				status: planned ? 'Maintenance' : (labels[v] ?? 'No data'),
+				status: word(v),
 				level: v ?? 'x',
 				incidents: covering.map((i) => i.title)
 			};
