@@ -24,6 +24,19 @@ function add(parent, tag, text = '', cls = '') {
 	parent.append(e);
 	return e;
 }
+/** Text whose web addresses open in a new tab, shown without `https://`. */
+function addText(parent, tag, text) {
+	const e = add(parent, tag);
+	for (const [i, part] of text.split(/(https?:\/\/[^\s<>"]*[^\s<>".,;:!?)\]'])/).entries()) {
+		if (i % 2) {
+			const a = add(e, 'a', part.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''));
+			a.href = part;
+			a.target = '_blank';
+			a.rel = 'noopener noreferrer';
+		} else e.append(part);
+	}
+	return e;
+}
 const date = (t) => new Date(t * 1000).toLocaleString('en-GB', { timeZone: 'UTC', dateStyle: 'medium', timeStyle: 'short' }) + ' UTC';
 const day = (t) => new Date(t * 1000).toLocaleDateString('en-GB', { timeZone: 'UTC', dateStyle: 'medium' });
 const hour = (t) => new Date(t * 1000).toLocaleTimeString('en-GB', { timeZone: 'UTC', timeStyle: 'short' });
@@ -154,12 +167,12 @@ function show(data) {
 		pill.className = 'pill ' + (kind === 'notice' ? 'nt' : kind === 'maintenance' ? 'mt' : item.state === 'resolved' ? 'ok' : 'ic');
 		add(head, 'b', item.title);
 		add(head, 'small', when(item.at, item.ended));
-		if (item.message) add(row, 'p', item.message);
+		if (item.message) addText(row, 'p', item.message);
 		for (const u of [...(item.updates ?? [])].reverse()) {
 			const step = add(row, 'p');
 			step.className = 'step';
 			add(step, 'small', (states[u.state] ?? u.state) + ' · ' + hour(u.at) + ' UTC');
-			if (u.message) add(step, 'span', ' ' + u.message);
+			if (u.message) addText(step, 'span', ' ' + u.message);
 		}
 		const c = item.components ?? [];
 		if (c.length) add(row, 'small', c.length >= total ? 'All services' : c.join(' · ')).className = 'svc';
