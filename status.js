@@ -207,6 +207,63 @@ function when(at, ended) {
 	const same = day(at) === day(ended);
 	return (same ? day(at) + ', ' + hour(at) + '–' + hour(ended) + ' UTC' : date(at) + ' – ' + date(ended)) + ' · ' + long;
 }
+/** Until the first answer: the services by name, with grey shapes where their data goes. */
+function showWaiting() {
+	const shape = (parent, width) => {
+		const e = add(parent, 'span', '', 'wait');
+		e.style.width = width + 'px';
+		e.setAttribute('aria-hidden', 'true');
+	};
+	document.querySelector('main').setAttribute('aria-busy', 'true');
+	shape(el('stamp'), 230);
+	shape(el('span'), 90);
+	shape(el('from'), 90);
+	shape(el('to'), 70);
+	const panel = el('services');
+	panel.hidden = false;
+	for (const name of services) {
+		const section = add(panel, 'div'),
+			line = add(section, 'div', '', 'line');
+		add(line, 'b', name);
+		shape(line, 76);
+		const bars = add(section, 'div', '', 'bars wait');
+		bars.setAttribute('aria-hidden', 'true');
+		for (let i = 0; i < 60; i++) add(bars, 'i');
+	}
+	shape(add(el('history'), 'p'), 180);
+}
+/** Runs `change`, which puts the data in place. The first time, the grey shapes stay over it and leave smoothly. */
+function reveal(change) {
+	const main = document.querySelector('main');
+	const shapes = [...main.querySelectorAll('.wait')];
+	if (!shapes.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return change();
+	const title = el('summary').cloneNode(true);
+	title.removeAttribute('id');
+	title.removeAttribute('aria-live');
+	title.setAttribute('aria-hidden', 'true');
+	const ghosts = [[title, el('summary').getBoundingClientRect()], ...shapes.map((e) => [e, e.getBoundingClientRect()])];
+	// The light keeps its place when the shapes move in the page.
+	const light = () => document.getAnimations().filter((a) => a.animationName === 'sweep');
+	const time = light()[0]?.currentTime;
+	change();
+	main.classList.add('fresh');
+	setTimeout(() => main.classList.remove('fresh'), 1000);
+	for (const [e, r] of ghosts) {
+		e.classList.add('gone');
+		e.style.left = r.left + window.scrollX + 'px';
+		e.style.top = r.top + window.scrollY + 'px';
+		e.style.width = r.width + 'px';
+		document.body.append(e);
+		e.addEventListener('animationend', (event) => event.target === e && !event.pseudoElement && e.remove());
+	}
+	for (const a of light()) a.currentTime = time;
+}
+/** Takes away the shapes that no data replaced. */
+function endWaiting() {
+	const main = document.querySelector('main');
+	main.removeAttribute('aria-busy');
+	for (const e of main.querySelectorAll('.wait')) e.remove();
+}
 async function refresh() {
 	const controller = new AbortController();
 	const timeout = setTimeout(() => controller.abort(), 8000);
@@ -222,15 +279,17 @@ async function refresh() {
 				return v;
 			})
 		);
-		show(data);
+		reveal(() => show(data));
 	} catch {
 		el('summary').textContent = 'Current status unavailable';
 		el('stamp').textContent = 'Trying again in 30 seconds.';
 		el('services').hidden = true;
 	} finally {
+		endWaiting();
 		controller.abort();
 		clearTimeout(timeout);
 		setTimeout(refresh, 30000);
 	}
 }
+showWaiting();
 refresh();
