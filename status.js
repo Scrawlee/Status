@@ -207,8 +207,10 @@ function when(at, ended) {
 	const same = day(at) === day(ended);
 	return (same ? day(at) + ', ' + hour(at) + '–' + hour(ended) + ' UTC' : date(at) + ' – ' + date(ended)) + ' · ' + long;
 }
+let waitingSince = 0;
 /** Until the first answer: the services by name, with grey shapes where their data goes. */
 function showWaiting() {
+	waitingSince = performance.now();
 	const shape = (parent, width) => {
 		const e = add(parent, 'span', '', 'wait');
 		e.style.width = width + 'px';
@@ -232,11 +234,14 @@ function showWaiting() {
 	}
 	shape(add(el('history'), 'p'), 180);
 }
-/** Runs `change`, which puts the data in place. The first time, the grey shapes stay over it and leave smoothly. */
+/** Runs `change`, which puts the data in place. The first time, the grey shapes stay over it and leave smoothly:
+ * not at all after a wait too short to see, with a quick fade after a short one, fully after a long one. */
 function reveal(change) {
 	const main = document.querySelector('main');
 	const shapes = [...main.querySelectorAll('.wait')];
-	if (!shapes.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return change();
+	const waited = performance.now() - waitingSince;
+	if (!shapes.length || waited < 150 || matchMedia('(prefers-reduced-motion: reduce)').matches) return change();
+	document.documentElement.style.setProperty('--time', (0.2 + 0.7 * Math.min(1, waited / 2000)).toFixed(2) + 's');
 	const title = el('summary').cloneNode(true);
 	title.removeAttribute('id');
 	title.removeAttribute('aria-live');
@@ -250,6 +255,7 @@ function reveal(change) {
 	setTimeout(() => main.classList.remove('fresh'), 1000);
 	for (const [e, r] of ghosts) {
 		e.classList.add('gone');
+		e.classList.toggle('soft', waited < 700);
 		e.style.left = r.left + window.scrollX + 'px';
 		e.style.top = r.top + window.scrollY + 'px';
 		e.style.width = r.width + 'px';
